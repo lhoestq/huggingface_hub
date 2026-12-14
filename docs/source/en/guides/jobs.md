@@ -54,6 +54,10 @@ Run compute Jobs defined with a command and a Docker Image on Hugging Face infra
 You can only manage Jobs that you own (under your username namespace) or from organizations in which you have write permissions.
 This feature is pay-as-you-go: you only pay for the seconds you use.
 
+To run a Job next to a cluster or a server (Dask, Spark, vLLM, Redis...) instead of a single
+container, pass `--sidecars hf-jobs.yaml`: those Jobs start first, yours runs once they are healthy,
+and they are all cancelled when it exits. See [Job sidecar examples](../examples/jobs-sidecars).
+
 [`run_job`] lets you run any command on Hugging Face's infrastructure:
 
 ```python

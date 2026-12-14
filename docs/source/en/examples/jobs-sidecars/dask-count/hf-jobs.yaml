@@ -1,0 +1,26 @@
+# Dask cluster: 1 scheduler + 3 workers, all in CPU flavors.
+# The main Job is the Dask client: it connects to `dask-scheduler` and exits,
+# which cancels the whole group.
+defaults:
+  startup_timeout: 3m
+
+sidecars:
+  dask-scheduler:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm
+    flavor: cpu-basic
+    command: ["sh", "-c", "uvx --with pyarrow --from 'dask[distributed]' dask scheduler --host 0.0.0.0 --port 8786 --no-dashboard"]
+    healthcheck:
+      tcp: 8786
+
+  dask-worker:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm
+    flavor: cpu-upgrade
+    replicas: 3
+    volumes: ["hf://datasets/open-web-math/open-web-math:/mnt/data"]
+    # `until` retries until the scheduler port is up: sidecars start in parallel.
+    command:
+      [
+        "sh",
+        "-c",
+        "until uvx --with pyarrow --from 'dask[distributed]' dask worker tcp://dask-scheduler:8786 --no-dashboard; do sleep 5; done",
+      ]

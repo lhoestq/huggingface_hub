@@ -1,0 +1,39 @@
+# Spark standalone cluster: 1 master + 3 workers, all in the same Job network.
+# The dataset is mounted read-only on the workers: they are the ones reading and writing it.
+# To keep the filtered data, also mount a storage bucket on the workers and on the main Job,
+# and point OUTPUT_DIR at it (see the example page for the full command).
+defaults:
+  startup_timeout: 5m
+
+sidecars:
+  spark-master:
+    image: apache/spark:4.0.5-python3
+    flavor: cpu-basic
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.master.Master",
+        "--port",
+        "7077",
+        "--webui-port",
+        "8080",
+      ]
+    healthcheck:
+      http: 8080/
+
+  spark-worker:
+    image: apache/spark:4.0.5-python3
+    flavor: cpu-upgrade
+    replicas: 3
+    volumes:
+      - hf://datasets/HuggingFaceH4/ultrachat_200k:/mnt/data
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.worker.Worker",
+        "--webui-port",
+        "8081",
+        "spark://spark-master:7077",
+      ]
+    healthcheck:
+      http: 8081/

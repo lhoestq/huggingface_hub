@@ -1,0 +1,40 @@
+# One vLLM sidecar serving Qwen4-35B-A3B-FP8 on a single H200, reachable at
+# http://vllm:8000/v1 from the main Job. The model is mounted read-only, so there is no
+# download step; when the main Job exits the GPU is released. Keep `timeout` above the
+# main Job timeout so a slow start cannot abort the run.
+sidecars:
+  vllm:
+    image: vllm/vllm-openai:nightly
+    flavor: h200
+    timeout: 30m
+    startup_timeout: 5m
+    readiness_timeout: 20m
+    volumes: ["hf://models/Qwen/Qwen4-35B-A3B-FP8:/model"]
+    command:
+      [
+        "vllm",
+        "serve",
+        "/model",
+        "--served-model-name",
+        "qwen4",
+        "--host",
+        "0.0.0.0",
+        "--tokenizer",
+        "/model/tokenizer-compat",
+        "--tokenizer-mode",
+        "hf",
+        "--language-model-only",
+        "--max-model-len",
+        "8192",
+        "--gpu-memory-utilization",
+        "0.90",
+        "--trust-remote-code",
+        "--disable-flashinfer-autotune",
+        "--enforce-eager",
+        "--gdn-prefill-backend",
+        "triton",
+        "--safetensors-load-strategy",
+        "prefetch",
+      ]
+    healthcheck:
+      http: 8000/health

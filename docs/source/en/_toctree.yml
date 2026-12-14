@@ -32,6 +32,8 @@
       title: Inference Endpoints
     - local: guides/jobs
       title: Jobs
+    - local: examples/jobs-sidecars
+      title: Job sidecar examples
     - local: guides/sandbox
       title: Sandboxes
     - local: guides/community
