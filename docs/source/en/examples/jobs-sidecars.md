@@ -40,12 +40,12 @@ hf jobs run --sidecars hf-jobs.yaml --flavor cpu-upgrade \
 
 ## Rephrase a small dataset with pandas and vLLM on a GPU
 
-A `vllm` sidecar serves `Qwen/Qwen4-35B-A3B-FP8` from a read-only model mount on a single H200, and the main Job — a CPU UV script — reads 32 GSM8K questions with pandas, sends them to `http://vllm:8000/v1` with the OpenAI client and writes a new parquet file (mount a storage bucket if you want to keep it). The healthcheck on `http://vllm:8000/health` is all that gates the run: the script starts issuing requests as soon as the server answers, and the GPU is released the second it exits. Expect around 6 minutes of cold start (56 GB of weights plus the first Triton compile) for 23 seconds of rephrasing, so keep an eye on the [flavor price](https://huggingface.co/docs/hub/jobs-pricing) when you adapt this.
+A `vllm` sidecar serves `Qwen/Qwen4-35B-A3B-FP8` from a read-only model mount on a single H200, and the main Job — a CPU UV script — reads 32 GSM8K questions with pandas, sends them to `http://vllm:8000/v1` 16 at a time and writes a new parquet file (mount a storage bucket if you want to keep it). The healthcheck on `http://vllm:8000/health` is all that gates the run, and the GPU is released the second the script exits. Expect around 6 minutes of cold start (56 GB of weights plus kernel compilation) for 2.5 seconds of rephrasing, so the bill is almost entirely boot time: reuse one server across many rows instead of starting one per row, and leave CUDA graphs on — dropping `--enforce-eager` and `--gdn-prefill-backend triton` took this run from 22.5 s to 2.5 s.
 
 ```bash
 cd docs/source/en/examples/jobs-sidecars/vllm-rephrase
 hf jobs uv run --sidecars hf-jobs.yaml --flavor cpu-basic -v hf://datasets/openai/gsm8k:/mnt/data rephrase.py
 
 # Read 32 rows from /mnt/data/main/test-00000-of-00001.parquet
-# Rephrased 32 rows in 22.5s -> /tmp/gsm8k-rephrased.parquet
+# Rephrased 32 rows in 2.5s -> /tmp/gsm8k-rephrased.parquet
 ```

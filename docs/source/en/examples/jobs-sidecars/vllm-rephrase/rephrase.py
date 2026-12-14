@@ -6,6 +6,9 @@
 
 The dataset is mounted read-only at /mnt/data; the vLLM sidecar answers on
 http://vllm:8000/v1 (OpenAI-compatible). Output goes to /tmp/gsm8k-rephrased.parquet.
+
+The 16 in-flight requests are what keep the GPU busy: one request at a time, the server
+sits idle between them and the same 32 rows take several times longer.
 """
 
 import time

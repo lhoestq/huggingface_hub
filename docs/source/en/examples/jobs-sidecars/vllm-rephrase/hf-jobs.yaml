@@ -9,7 +9,14 @@ sidecars:
     timeout: 30m
     startup_timeout: 5m
     readiness_timeout: 20m
+    env:
+      # The first request compiles kernels: without this vLLM can time it out.
+      VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS: "900"
     volumes: ["hf://Qwen/Qwen4-35B-A3B-FP8:/model"]
+    # `--disable-flashinfer-autotune` and `--safetensors-load-strategy prefetch` cut the
+    # cold start; no `--enforce-eager` so decode runs on CUDA graphs (9x the throughput of
+    # eager mode here) and no `--gdn-prefill-backend` so the FlashInfer kernel is picked
+    # automatically on Hopper. Batch size comes from the client, see rephrase.py.
     command:
       [
         "vllm",
@@ -26,13 +33,12 @@ sidecars:
         "--language-model-only",
         "--max-model-len",
         "8192",
+        "--max-num-batched-tokens",
+        "8192",
         "--gpu-memory-utilization",
-        "0.90",
+        "0.94",
         "--trust-remote-code",
         "--disable-flashinfer-autotune",
-        "--enforce-eager",
-        "--gdn-prefill-backend",
-        "triton",
         "--safetensors-load-strategy",
         "prefetch",
       ]
