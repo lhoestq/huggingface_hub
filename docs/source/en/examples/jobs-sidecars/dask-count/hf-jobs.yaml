@@ -1,6 +1,7 @@
 # Dask cluster: 1 scheduler + 3 workers, all in CPU flavors.
 # The main Job is the Dask client: it connects to `dask-scheduler` and exits,
-# which cancels the whole group.
+# which cancels the whole group. Sidecars start in parallel, but a Dask worker
+# retries its connection on its own, so no shell loop is needed here.
 defaults:
   startup_timeout: 3m
 
@@ -8,7 +9,21 @@ sidecars:
   dask-scheduler:
     image: ghcr.io/astral-sh/uv:python3.12-bookworm
     flavor: cpu-basic
-    command: ["sh", "-c", "uvx --with pyarrow --from 'dask[distributed]' dask scheduler --host 0.0.0.0 --port 8786 --no-dashboard"]
+    command:
+      [
+        "uvx",
+        "--with",
+        "pyarrow",
+        "--from",
+        "dask[distributed]",
+        "dask",
+        "scheduler",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8786",
+        "--no-dashboard",
+      ]
     healthcheck:
       tcp: 8786
 
@@ -16,11 +31,18 @@ sidecars:
     image: ghcr.io/astral-sh/uv:python3.12-bookworm
     flavor: cpu-upgrade
     replicas: 3
+    # Workers read the dataset, so this is where it gets mounted (read-only: only
+    # the parquet footers are needed to count rows).
     volumes: ["hf://datasets/open-web-math/open-web-math:/mnt/data"]
-    # `until` retries until the scheduler port is up: sidecars start in parallel.
     command:
       [
-        "sh",
-        "-c",
-        "until uvx --with pyarrow --from 'dask[distributed]' dask worker tcp://dask-scheduler:8786 --no-dashboard; do sleep 5; done",
+        "uvx",
+        "--with",
+        "pyarrow",
+        "--from",
+        "dask[distributed]",
+        "dask",
+        "worker",
+        "tcp://dask-scheduler:8786",
+        "--no-dashboard",
       ]

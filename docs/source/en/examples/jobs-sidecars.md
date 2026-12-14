@@ -13,7 +13,8 @@ Each example below is a self-contained folder in
 
 ## Count a big dataset with Dask
 
-`open-web-math/open-web-math` is 6.3M rows spread over 114 parquet files, and a row count only needs the footers, so the main Job (a `cpu-basic` Dask client) maps one footer read per file onto three `cpu-upgrade` workers with the dataset mounted read-only on them. Wall time is 46 seconds, of which the Dask computation is 4 seconds: everything else is cluster boot, which the orchestrator waits on for you.
+`open-web-math/open-web-math` is 6.3M rows spread over 114 parquet files, and a row count only needs the footers, so the main Job (a `cpu-basic` Dask client) maps one footer read per file onto three `cpu-upgrade` workers with the dataset mounted read-only on them. Wall time is a minute, of which the Dask computation is 3 to 4 seconds: everything else is cluster boot, which the orchestrator waits on for you. Reaching for the files over
+`hf://datasets/...` URIs instead of mounting them works too and drops the volume entirely, but costs a couple of extra seconds here.
 
 ```bash
 cd docs/source/en/examples/jobs-sidecars/dask-count
@@ -21,7 +22,7 @@ hf jobs uv run --sidecars hf-jobs.yaml -v hf://datasets/open-web-math/open-web-m
 
 # 114 parquet files mounted in /mnt/data
 # 3 workers
-# 6,315,233 rows across 114 files in 4.3s
+# 6,315,233 rows across 114 files in 3.6s
 ```
 
 ## Filter a medium dataset with Spark
@@ -39,7 +40,7 @@ hf jobs run --sidecars hf-jobs.yaml --flavor cpu-upgrade \
 
 ## Rephrase a small dataset with pandas and vLLM on a GPU
 
-A `vllm` sidecar serves `Qwen/Qwen4-35B-A3B-FP8` from a read-only model mount on a single H200, and the main Job — a CPU UV script — reads 32 GSM8K questions with pandas, sends them to `http://vllm:8000/v1` with the OpenAI client and writes a new parquet file (mount a storage bucket if you want to keep it). The healthcheck on `http://vllm:8000/health` is all that gates the run: the script starts issuing requests as soon as the server answers, and the GPU is released the second it exits. Expect around 6 minutes of cold start (56 GB of weights plus the first Triton compile) for 22 seconds of rephrasing, so keep an eye on the [flavor price](https://huggingface.co/docs/hub/jobs-pricing) when you adapt this.
+A `vllm` sidecar serves `Qwen/Qwen4-35B-A3B-FP8` from a read-only model mount on a single H200, and the main Job — a CPU UV script — reads 32 GSM8K questions with pandas, sends them to `http://vllm:8000/v1` with the OpenAI client and writes a new parquet file (mount a storage bucket if you want to keep it). The healthcheck on `http://vllm:8000/health` is all that gates the run: the script starts issuing requests as soon as the server answers, and the GPU is released the second it exits. Expect around 6 minutes of cold start (56 GB of weights plus the first Triton compile) for 23 seconds of rephrasing, so keep an eye on the [flavor price](https://huggingface.co/docs/hub/jobs-pricing) when you adapt this.
 
 ```bash
 cd docs/source/en/examples/jobs-sidecars/vllm-rephrase

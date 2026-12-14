@@ -9,7 +9,7 @@ sidecars:
     timeout: 30m
     startup_timeout: 5m
     readiness_timeout: 20m
-    volumes: ["hf://models/Qwen/Qwen4-35B-A3B-FP8:/model"]
+    volumes: ["hf://Qwen/Qwen4-35B-A3B-FP8:/model"]
     command:
       [
         "vllm",
